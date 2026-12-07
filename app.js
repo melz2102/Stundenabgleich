@@ -1142,9 +1142,9 @@ async function repariereAlteZettel() {
           if (!(d.data.summen && d.data.summen.ausloese)) {
             const neu = await self.Extract.readWochenzettel(d.blob);
             if (neu.summen && neu.summen.ausloese) {
-              const proTag = new Map(neu.tage.map(t => [t.datum || t.tag, t]));
+              const proTag = new Map(neu.tage.map(t => [t.tag, t]));
               d.data.tage.forEach(t => {
-                const n = proTag.get(t.datum || t.tag);
+                const n = proTag.get(t.tag);
                 if (!n || !t.eintraege || n.eintraege.length !== t.eintraege.length) return;
                 t.eintraege.forEach((e, i) => { if (!e.ausloese) e.ausloese = n.eintraege[i].ausloese || 0; });
               });
