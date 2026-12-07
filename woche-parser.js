@@ -52,6 +52,9 @@
     return m ? parseFloat(m[0]) : 0;
   }
 
+  // Enthält das Textstück überhaupt eine Ziffer? (nicht z.B. nur "€")
+  const istZahl = s => /\d/.test(String(s || ''));
+
   function groupLines(items, tol) {
     const sorted = items.slice().sort((a, b) => a.y - b.y || a.x - b.x);
     const lines = [];
@@ -126,7 +129,9 @@
         NUM_COLS.forEach(c => { e[c] = 0; });
         for (const it of line.items) {
           const c = colOf(it.x);
-          if (NUM_COLS.includes(c)) e[c] = num(it.str);
+          // Ein einzelnes "€" steht in neueren PDFs als eigenes Textstück hinter dem Betrag (z.B. "28,00" + "€")
+          // und darf den Betrag nicht mit 0 überschreiben.
+          if (NUM_COLS.includes(c)) { if (istZahl(it.str)) e[c] = num(it.str); }
           else if (c !== 'tag') e[c] = e[c] ? e[c] + ' ' + it.str : it.str;
         }
         e.kategorie = kategorie(e);
@@ -152,7 +157,7 @@
     NUM_COLS.forEach(c => { summen[c] = 0; });
     txt.filter(i => Math.abs(i.y - summe.y) < 3 && i.x < summe.x - 2).forEach(i => {
       const c = colOf(i.x);
-      if (NUM_COLS.includes(c)) summen[c] = num(i.str);
+      if (NUM_COLS.includes(c) && istZahl(i.str)) summen[c] = num(i.str);
     });
     let saldo = null;
     if (saldoLbl) {

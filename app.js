@@ -1050,7 +1050,7 @@ document.addEventListener('change', e => {
 });
 
 /* ---------- Übersicht ---------- */
-const APP_VERSION = '25';
+const APP_VERSION = '26';
 async function renderHome() {
   const docs = await Docs.all();
   $('#count-woche').textContent = docs.filter(d => d.type === 'woche').length;
@@ -1135,6 +1135,26 @@ async function repariereAlteZettel() {
         continue;
       }
       if (d.type !== 'woche' || !d.data || !d.data.tage) continue;
+      // Neuere Wochenzettel-PDFs haben "€" als eigenes Textstück, ältere Versionen haben die Auslöse daher als 0 gelesen.
+      // Auslöse aus dem gespeicherten PDF neu lesen, sonst nichts verändern.
+      if (!d.data._ausl2 && d.data.quelle !== 'hand' && d.data.quelle !== 'excel' && d.blob && /pdf/.test(d.mime || '')) {
+        try {
+          if (!(d.data.summen && d.data.summen.ausloese)) {
+            const neu = await self.Extract.readWochenzettel(d.blob);
+            if (neu.summen && neu.summen.ausloese) {
+              const proTag = new Map(neu.tage.map(t => [t.datum || t.tag, t]));
+              d.data.tage.forEach(t => {
+                const n = proTag.get(t.datum || t.tag);
+                if (!n || !t.eintraege || n.eintraege.length !== t.eintraege.length) return;
+                t.eintraege.forEach((e, i) => { if (!e.ausloese) e.ausloese = n.eintraege[i].ausloese || 0; });
+              });
+              d.data.summen = Object.assign({}, d.data.summen, { ausloese: neu.summen.ausloese });
+            }
+          }
+        } catch (e) { /* PDF nicht lesbar: so lassen */ }
+        d.data._ausl2 = 1;
+        await Docs.add(d);
+      }
       if (d.data.quelle === 'hand') {
         // Leere Tage gehören nicht zum Zettel (z.B. Teilwoche am Monatswechsel)
         const n = d.data.tage.length;
